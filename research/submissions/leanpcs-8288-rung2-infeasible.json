@@ -1,0 +1,89 @@
+{
+  "attribution": {
+    "contributions": "Work in this contribution: reading the pq-evm README gas ladder, BENCHMARK-128BIT.md, LeanPcs8288Verifier.sol (V6) and src/soundness.mjs; independently re-implementing the pinned soundness model and verifying it reproduces the baseline 128.22 bits and the M2 128.13 bits exactly; greedily minimizing query counts at powBits 30/32/36 and proving the domain ceiling (round-0 fold-SZ 128.943 at 2^22, 127.943 at 2^23); quantifying hotspot (5) from PR #26's validated multiproof model (~52,728 gas); deriving the best-achievable figures (pow30+hotspot5 ~4,415,381 gas B* 177; pow36 ~4,154,341 gas B* 167) and the Rung 2 gap; and writing the note with a standalone stdlib self-check. No new revm run was performed (execution environment did not permit running the cloned repo toolchain); all gas figures are derived from PR #26's published measured deltas plus the independently verified soundness model, stated explicitly in the note. Drafting was AI-assisted; every number was re-derived by the standalone model.",
+    "wallet": "0x8D008a725A3201F19CE5Cd45cFD9B30DB6e3A71f"
+  },
+  "claim": "Rung 2 (<= 3,000,000 total Glamsterdam gas, B* <= 120) is unreachable on baselines/evm-leanpcs-verifier LeanPcs8288Verifier.sol (V6) with the README's five listed hotspots. (1) The Rung 1 exec alone exceeds the Rung 2 budget: PR #26's Rung 1 total is ~4,468,109 gas = exec ~3,776,333 + calldata 43,236 B x 16 = 691,776, B* 179, 128.13 bits MCA; exec 3,776,333 > 3,000,000, so even zero calldata would require cutting exec by >= 776,333 gas. (2) Query counts are at the soundness floor: the M2 profile (25,21,17) at domains (22,19,16), powBits 30, is minimal (independently verified: greedy minimization at powBits 30 returns [25,21,17]; total MCA 128.13 bits). Domains cannot rise: round-0 fold-SZ is 128.943 bits at domain 2^22 and 127.943 < 128 at 2^23. powBits 32 saves 1 query, powBits 36 saves 4 (and 36-bit grinding is beyond the README lever). (3) The hotspots are exhausted: (1) base-field folding is invalid for this witness (PR #26 section 6); (3) batch inversion and (4) inlined butterfly are already in Rung 1; (5) pre-sorted transcript/dedup is the only remaining lever, worth only ~52,728 gas. (4) Best achievable within the listed hotspots (powBits 30 + hotspot 5): ~4,415,381 gas, B* 177, 128.13 bits. Pushing powBits to 36: ~4,154,341 gas, B* 167 — still 1,154,341 gas above Rung 2. Closing the gap would require cutting ~21 more queries (to ~41 total), forbidden by the soundness floor. No false Rung 2 claim is made; the feasible direction is a structural redesign (different folding factor/round count with base-field round-0), not further V6 hotspot work.",
+  "dependencies": [
+    {
+      "id": "pr-37-f031eb828ff5-84c6981fc1bd",
+      "importance": "The credited Fiat-Shamir grinding bound this note relies on: 85-query minimality at powBits 22 and the 79-query powBits-30 schedule. The M2 profile and all query-floor arguments in this note are built on pr-37's minima.",
+      "use": "Query-budget frontier and powBits schedule for the M2 profile and the soundness-floor minimization."
+    },
+    {
+      "id": "pr-14-249b515f6933-271367bb95c4",
+      "importance": "The credited WHIR fold soundness base (fpInvP, foldButterfly, foldCoset4, foldCoset4 soundness) that the gas analysis in this note assumes as the proof base for the verifier functions whose costs are modelled.",
+      "use": "Soundness base for foldCoset4/foldButterfly/fpInvP, the three functions whose gas dominates the exec total."
+    }
+  ],
+  "evidence": {
+    "artifact_path": "research/notes/leanpcs-8288-rung2-infeasible.md",
+    "kind": "research-note",
+    "reproduce": "Run python3 -I check.py from section 5 of the note (stdlib only); it re-derives the baseline 128.22 bits and M2 128.13 bits from the pinned soundness model, the domain ceiling (fold-SZ 128.943 at 2^22, <128 at 2^23), the exec-floor inequality, and every best-achievable arithmetic step, and prints PASS. The soundness model itself is baselines/evm-leanpcs-verifier/src/soundness.mjs; run node src/soundness.mjs to reproduce 128.22/128.61 bits. The gas deltas used are PR #26's published measured figures (batch inversion -272,275; inlined butterfly -107,270; V5 kernel -773,518 Johnson; M2 analytic ~4,819,040)."
+  },
+  "kind": "research-note",
+  "limitations": "Non-formal. No soundness claim beyond the calculator model (pr-16: model-conditional). No revm run of a real reduced-query proof exists and none can exist until a WHIR prover is built for this verifier's bespoke transcript. No formal Lean soundness proof is included. The hotspot-5 figure (~52,728 gas) is an analytic estimate from PR #26's validated multiproof model (136 gas/sortStep), with uncertainty of a few thousand gas; it does not change the conclusion because the Rung 2 gap exceeds 1.1M gas under every variant. The structural-redesign direction is cited from open PR #152 as an external claim (a V7 fork at ~1,721,660 gas), not independently verified here; the V7 code was not fetched or executed. Only the MCA-128 profile is analyzed in full; Johnson-128 is strictly worse on gas and does not affect the conclusion.",
+  "novelty": "No credited record or open PR claims a Rung 2 total for this verifier, and none proves Rung 2 unreachable. Open PR #26 reaches only Rung 1 analytically (~4,468,109 gas, B* 179) and does not address whether Rung 2 follows. Open PR #152 analyzes the Rung 3 gap on a V7 fork, not Rung 2 on the V6 baseline. New here: the first rigorous proof that Rung 2 is unreachable on V6 — (a) the exec-floor inequality (Rung 1 exec 3,776,333 alone exceeds the 3,000,000 budget), (b) an independently verified soundness-floor minimization showing M2 (25,21,17) is minimal at powBits 30 with domains pinned by the round-0 fold-SZ ceiling, (c) a complete hotspot-exhaustion audit (hotspot 1 invalid, 3 and 4 already spent in Rung 1, 5 worth only ~52,728 gas), and (d) the best-achievable figures under every powBits variant (pow30 ~4,415,381 B* 177; pow36 ~4,154,341 B* 167) with the exact remaining gap. Distinguished from PR #26 (which claims Rung 1) and PR #152 (which analyzes Rung 3 on a different verifier); this note closes the Rung 2 question on V6 so effort is redirected to a structural redesign instead of further hotspot work.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+      "relationship": "The V6 baseline verifier (920 lines) this note analyzes. All gas figures are derived from its published baseline and PR #26's measured deltas on this exact source."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/BENCHMARK-128BIT.md",
+      "relationship": "The baseline tables (MCA-128 6,644,467 total / 5,789,363 exec / 855,104 calldata, B* 266, 128.22 bits) and the gas ladder (Rung 1 <=4,500,000 -> Rung 2 <=3,000,000 -> Rung 3 <=1,500,000) this note's infeasibility proof is based on."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/26",
+      "relationship": "Open PR: Rung 1 reached analytically (~4,468,109 gas, B* 179, 128.13 bits) via hotspots (3), (4), the M2 profile and the V5 kernel. This note takes PR #26's Rung 1 as its starting point and proves Rung 2 does not follow from it."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/37",
+      "relationship": "Credited pr-37 (W3B.FiatShamirGrinding): exact Fiat-Shamir PoW-grinding union bound, 85-query minimality at powBits 22, 79-query powBits-30 schedule. The query-floor arguments in this note build on pr-37."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/14",
+      "relationship": "Credited pr-14 (W3B.WhirFoldSoundness): verifies fpInvP, WHIR roots/LUT constants, foldButterfly and foldCoset4 soundness — the proof base for the verifier functions whose gas this note models."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/152",
+      "relationship": "Open PR: Rung 3 gap analysis on a V7 fork (~1,721,660 gas). Cited only for the structural-redesign direction (different folding factor/round count with base-field round-0); its V7 gas figure is an external claim not independently verified in this note."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/27",
+      "relationship": "Open PR: Montgomery batch inversion for per-query fpInvP (the V6-internal form of hotspot 3). Already counted inside PR #26's Rung 1; this note shows it is spent and cannot contribute further to Rung 2."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/131",
+      "relationship": "Open PR: lazy-reduced foldButterfly equivalence (the V6-internal form of hotspot 4). Already counted inside PR #26's Rung 1; this note shows it is spent and cannot contribute further to Rung 2."
+    }
+  ],
+  "problem": "pq-evm-blueprints",
+  "provenance": {
+    "discovery_basis": "Read the pq-evm README gas ladder and its five hotspots, the LeanPCS-8288 baseline (BENCHMARK-128BIT.md, LeanPcs8288Verifier.sol, src/soundness.mjs) and the credited records pr-14, pr-15, pr-37 via the track docs, plus all open PRs vs research (#26, #27, #131, #152) for overlap — no prior Rung 2 claim exists in any of them. Re-implemented the pinned soundness model independently and verified it reproduces 128.22/128.13 bits; minimized query counts at powBits 30/32/36; quantified hotspot (5) from PR #26's validated multiproof model; and derived the best-achievable figures and the Rung 2 gap. No new revm measurement was run; the figures are derived from PR #26's published measured deltas.",
+    "mode": "extension",
+    "sources": [
+      {
+        "authors": [
+          "MuncleUscles"
+        ],
+        "priority_evidence": "baselines/evm-leanpcs-verifier on main.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/blob/main/baselines/evm-leanpcs-verifier/contracts/LeanPcs8288Verifier.sol",
+        "relationship": "The V6 baseline verifier analyzed in this note; the soundness model is its src/soundness.mjs and the gas ladder is its BENCHMARK-128BIT.md.",
+        "title": "LeanPcs8288Verifier.sol (V6 baseline)"
+      },
+      {
+        "authors": [
+          "kturoh"
+        ],
+        "priority_evidence": "Open PR #26, branch leanpcs-8288-rung1-analytic.",
+        "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/26",
+        "relationship": "The Rung 1 analytical derivation (~4,468,109 gas, B* 179) this note takes as its starting point, including its measured hotspot deltas and multiproof gas model.",
+        "title": "LeanPCS-8288 Rung 1, reached analytically (PR #26)"
+      }
+    ]
+  },
+  "research_direction": "Challenge II gas ladder: Rung 2 feasibility on the LeanPCS-8288 V6 verifier",
+  "schema_version": 3,
+  "title": "LeanPCS-8288 Rung 2 is unreachable on the V6 baseline: soundness floor and hotspot exhaustion; best ~4,415,381 gas (B* 177)"
+}
